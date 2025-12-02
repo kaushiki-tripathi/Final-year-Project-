@@ -54,6 +54,7 @@ const Report = () => {
     }
     setIsFetchingLocation(true);
     setLocationAddress("");
+    
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude, longitude } = position.coords;

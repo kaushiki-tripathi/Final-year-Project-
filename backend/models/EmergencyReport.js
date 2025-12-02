@@ -1,8 +1,15 @@
 import mongoose from 'mongoose';
 
 const emergencyReportSchema = new mongoose.Schema({
-  // --- NEW: Added a section for user details ---
-  passehieldngerDetails: {
+  // --- THIS IS THE CRITICAL FIX ---
+  // We are adding a field to link this report to a user
+  passengerId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User', // This links it to your 'User' model
+    required: true,
+  },
+
+  passengerDetails: {
     name: { type: String, required: true },
     contactNumber: { type: String, required: true },
   },
@@ -19,13 +26,14 @@ const emergencyReportSchema = new mongoose.Schema({
     trainNumber: { type: String, required: true },
     coach: { type: String, required: true },
   },
-  description: { // Changed from 'notes' to 'description' to match the frontend
+  description: { 
     type: String,
   },
   status: {
     type: String,
     required: true,
     default: 'Pending',
+    enum: ['Pending', 'In Progress', 'Resolved'] // Added enum for valid statuses
   },
   timestamp: {
     type: Date,

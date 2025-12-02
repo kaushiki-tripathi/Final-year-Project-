@@ -5,7 +5,7 @@ import {
   FaTimesCircle,
   FaSearch,
 } from "react-icons/fa";
-import { getAllReports } from "../api/apiService";
+import { getMyReports } from "../api/apiService";
 // --- 1. NEW: We import the function to format our date ---
 import { formatDistanceToNow } from "date-fns";
 
@@ -37,7 +37,7 @@ const SafetyAlertsPage = () => {
     const fetchAlerts = async () => {
       try {
         setLoading(true);
-        const response = await getAllReports();
+        const response = await getMyReports();
         setAlerts(response.data);
         setError(null);
       } catch (err) {

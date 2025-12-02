@@ -1,13 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import AuthStatus from "./AuthStatus";
 import { FaTrainSubway } from "react-icons/fa6";
-// --- 1. We import both Link and useNavigate to handle all cases ---
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { logout as apiLogout } from '../api/apiService';
-import { useContext } from 'react';
-import AuthContext from '../contexts/AuthContext';
 
-// Your custom icons are unchanged
+// (Your icons are unchanged)
 const RailShieldIcon = () => (
   <div className="flex items-center justify-center bg-white rounded-full p-1 shadow-md">
     <FaTrainSubway className="h-7 w-7 text-teal-600" />
@@ -24,84 +21,115 @@ const CloseIcon = () => (
   </svg>
 );
 
-// --- 2. The old 'navigate' prop is removed ---
+// --- Define our navigation links ---
+const passengerLinks = [
+  { name: "Home", path: "/" },
+  { name: "Safety Alerts", path: "/alerts" },
+  { name: "Emergency Contacts", path: "/contacts" },
+  { name: "About", path: "/about" },
+  { name: "Contact", path: "/contact" },
+];
+
+const adminLinks = [
+  { name: "Dashboard", path: "/admin" },
+];
+
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  // --- 3. We get the official navigate function from the router ---
+  const [userRole, setUserRole] = useState(null);
+  
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // --- 4. We create one function to handle all mobile clicks ---
+  // This effect correctly checks the user's role
+  useEffect(() => {
+    const checkAuth = () => {
+      const userStorage = sessionStorage.getItem("user");
+      const token = sessionStorage.getItem("accessToken");
+      
+      if (userStorage && token) {
+        try {
+          const user = JSON.parse(userStorage);
+          setUserRole(user.role); 
+        } catch (e) {
+          setUserRole(null);
+        }
+      } else {
+        setUserRole(null);
+      }
+    };
+    
+    checkAuth(); 
+    
+    window.addEventListener("authChange", checkAuth);
+    // Note: 'storage' event does not work for sessionStorage
+    
+    return () => {
+      window.removeEventListener("authChange", checkAuth);
+    };
+  }, [location.pathname]); // Re-check on navigation
+
+
+  // (Mobile link handlers are unchanged)
   const handleMobileLinkClick = (path) => {
-      navigate(path); // Navigate to the new page
-      setIsOpen(false); // Close the menu
+    navigate(path);
+    setIsOpen(false);
+  };
+  
+  const handleMobileLogout = async () => {
+    setIsOpen(false);
+    try { 
+      await apiLogout(); 
+    } catch { /* ignore */ }
+    
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("user");
+    
+    window.dispatchEvent(new Event("authChange")); 
+    alert("Logged out successfully.");
+    navigate("/login");
   };
 
-  const navLinks = [
-    { name: "Home", path: "/" },
-    { name: "Safety Alerts", path: "/alerts" },
-    { name: "Emergency Contacts", path: "/contacts" },
-    { name: "About", path: "/about" },
-    { name: "Contact", path: "/contact" },
-  ];
-
-  const { user, logout } = useContext(AuthContext);
-
-  const handleLogout = async () => {
-    try { await apiLogout(); } catch { /* ignore network errors */ }
-    logout();
-    navigate('/');
-  };
+  // Determine which links to show based on role
+  const navLinks = userRole === 'Admin' ? adminLinks : passengerLinks;
 
   return (
-    // Your beautiful navbar styling is unchanged
     <nav className="bg-gradient-to-r from-emerald-900 via-teal-600 to-teal-900 shadow-lg sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm-px-6 lg-px-8">
         <div className="flex items-center justify-between h-16">
           
-          {/* Logo link is now a simple Link */}
-          <Link to="/" className="flex items-center cursor-pointer ml-2 sm:ml-4" onClick={() => setIsOpen(false)}>
+          {/* --- THIS IS THE FIX ---
+              The 'to' prop now checks the user's role.
+              If Admin, it links to /admin. Otherwise, it links to /
+          --- */}
+          <Link 
+            to={userRole === 'Admin' ? '/admin' : '/'} 
+            className="flex items-center cursor-pointer ml-2 sm:ml-4" 
+            onClick={() => setIsOpen(false)}
+          >
             <RailShieldIcon />
             <span className="ml-2 text-2xl font-bold text-white tracking-wide drop-shadow-md">
               RailShield
             </span>
           </Link>
 
-          {/* Desktop Menu uses pure Link components */}
+          {/* Desktop Menu */}
           <div className="hidden md:flex items-center space-x-6">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
-                to={link.path} // Use the 'to' prop for navigation
+                to={link.path}
                 className="relative text-white font-medium cursor-pointer group"
               >
                 {link.name}
                 <span className="absolute left-0 -bottom-1 w-0 h-[2px] bg-emerald-300 transition-all group-hover:w-full"></span>
               </Link>
             ))}
-<<<<<<< HEAD
             
-            <AuthStatus/>
-=======
-            {user ? (
-              <div className="flex items-center gap-3">
-                {user.role === 'Admin' && (
-                  <Link to="/admin" className="text-white font-medium">Dashboard</Link>
-                )}
-                <span className="text-white">{user.name}</span>
-                <button onClick={handleLogout} className="bg-white text-teal-700 px-3 py-1.5 rounded text-m font-bold shadow-md hover:bg-emerald-200 transition cursor-pointer">Logout</button>
-              </div>
-            ) : (
-              <Link to="/login">
-                <button
-                  className="bg-white text-teal-700 px-3 py-1.5 rounded text-m font-bold shadow-md hover:bg-emerald-200 transition cursor-pointer"
-                >
-                  Login/Signup
-                </button>
-              </Link>
-            )}
->>>>>>> 188d3d2d8d57a93019249947f2e85128711d1307
+            <AuthStatus/> 
           </div>
 
+          {/* Mobile Menu Icon */}
           <div className="md:hidden flex items-center">
             <button
               onClick={() => setIsOpen(!isOpen)}
@@ -113,11 +141,10 @@ function Navbar() {
         </div>
       </div>
 
-      {/* --- 5. Mobile Menu now uses our new handler function to work correctly --- */}
+      {/* Mobile Menu */}
       <div className={`md:hidden bg-white shadow-md transition-all duration-300 ease-in-out ${isOpen ? "max-h-screen opacity-100" : "max-h-0 opacity-0 overflow-hidden"}`}>
         <div className="px-4 pt-3 pb-4 space-y-2">
           {navLinks.map((link) => (
-            // The spans are now buttons that call our new function
             <button
               key={link.name}
               onClick={() => handleMobileLinkClick(link.path)}
@@ -126,12 +153,22 @@ function Navbar() {
               {link.name}
             </button>
           ))}
-          <button
-            onClick={() => handleMobileLinkClick("/login")}
-            className="w-full bg-teal-600 text-white mt-3 px-3 py-2 rounded-md font-medium hover:bg-emerald-600 transition cursor-pointer"
-          >
-            Login / Signup
-          </button>
+          
+          {userRole ? (
+            <button
+              onClick={handleMobileLogout}
+              className="w-full text-left text-red-600 mt-3 pt-2 border-t font-medium hover:bg-red-50 transition cursor-pointer"
+            >
+              Log out
+            </button>
+          ) : (
+            <button
+              onClick={() => handleMobileLinkClick("/login")}
+              className="w-full bg-teal-600 text-white mt-3 px-3 py-2 rounded-md font-medium hover:bg-emerald-600 transition cursor-pointer"
+            >
+              Login / Signup
+            </button>
+          )}
         </div>
       </div>
     </nav>

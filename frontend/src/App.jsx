@@ -8,16 +8,13 @@ import EmergencyContacts from './pages/EmergencyContacts'
 import AboutPage from './pages/About'
 import ContactPage from './pages/Contact'
 import AuthFlow from './pages/AuthFlow'
+import { AuthProvider } from './contexts/AuthContext'
 import Footer from './components/Footer'
 import AdminDashboardPage from './pages/AdminDashboardPage'
 import ReportDetailsPage from './pages/ReportDetailsPage'
 import Report from './pages/Report'
 import PrivacyPolicyPage from './pages/PrivacyPolicy'
-<<<<<<< HEAD
 import StatusPage from './pages/StatusPage'
-=======
-import { AuthProvider } from './contexts/AuthContext'
->>>>>>> 188d3d2d8d57a93019249947f2e85128711d1307
 
 
 function App() {

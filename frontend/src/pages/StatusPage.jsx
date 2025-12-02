@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { FaCheckCircle, FaSpinner } from "react-icons/fa";
-import { getAllReports } from "../api/apiService";
+import { getMyReports } from "../api/apiService";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
 
@@ -15,7 +15,7 @@ const StatusPage = () => {
       try {
         setLoading(true);
         // Get all reports (in real app, filter by passenger ID)
-        const response = await getAllReports();
+        const response = await getMyReports();
         // Sort newest to oldest
         const sorted = response.data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         setReports(sorted);

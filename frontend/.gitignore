@@ -9,7 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
-.envcd
+.env
 dist-ssr
 *.local
 

@@ -1,10 +1,11 @@
 import { React, useState, useEffect } from "react";
-import axios from "axios";
+// --- 1. IMPORT IS CORRECT ---
+import { sendSosAlert } from "../api/apiService";
 import { FaTrainSubway } from "react-icons/fa6";
 import { FaUserShield, FaExclamationTriangle, FaDesktop } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 
-// The SosButton component now correctly accepts an `onClick` prop
+// (SosButton, FeatureCard, and StepCard components are unchanged)
 const SosButton = ({ onClick }) => {
   return (
     <div className="fixed bottom-8 right-8 z-50">
@@ -28,8 +29,6 @@ const SosButton = ({ onClick }) => {
     </div>
   );
 };
-
-// All other components (FeatureCard, StepCard) remain unchanged
 const FeatureCard = ({ icon, title, description }) => (
   <div className="bg-white p-8 rounded-lg shadow-md hover:shadow-xl transform hover:-translate-y-5 transition-all duration-300 cursor-pointer">
     <div className="flex items-center justify-center h-12 w-12 rounded-full bg-teal-100 text-teal-700 mb-5">
@@ -39,7 +38,6 @@ const FeatureCard = ({ icon, title, description }) => (
     <p className="text-gray-600">{description}</p>
   </div>
 );
-
 const StepCard = ({ number, title, description }) => (
   <div className="text-center p-6 bg-white rounded-lg shadow-md hover:shadow-xl transform hover:-translate-y-5 transition-all duration-300 cursor-pointer">
     <div className="flex items-center justify-center h-16 w-16 mx-auto mb-4 rounded-full bg-emerald-100 text-emerald-800 font-bold text-2xl shadow-inner">
@@ -50,7 +48,7 @@ const StepCard = ({ number, title, description }) => (
   </div>
 );
 
-// The main HomePage component now contains all the necessary logic
+// The main HomePage component
 function HomePage() {
   const [trainPositions, setTrainPositions] = useState([]);
   const navigate = useNavigate();
@@ -65,21 +63,18 @@ function HomePage() {
     setTrainPositions(icons);
   }, []);
 
-  // --- The `handleSosClick` logic is correctly defined here ---
+  // --- The `handleSosClick` logic is now fixed ---
   const handleSosClick = async () => {
-    // ----------------------------------------------------
-    // START OF AUTHENTICATION LOGIC (NEW CODE)
-    // ----------------------------------------------------
+    // (Authentication logic is unchanged and correct)
     let passengerId = null;
     let passengerName = "Anonymous";
     let passengerContact = "0000000000";
 
-    const userStorage = localStorage.getItem("user");
+    const userStorage = sessionStorage.getItem("user");
     if (userStorage) {
       try {
         const user = JSON.parse(userStorage);
-        // Retrieving the user's ID, Name, and Mobile Number from local storage
-        passengerId = user.id || user._id; // Use ID to link to the user record
+        passengerId = user.id || user._id;
         passengerName = user.name || "Logged-in User";
         passengerContact = user.mobileNumber || "Contact Unavailable";
       } catch (e) {
@@ -88,7 +83,6 @@ function HomePage() {
     }
 
     if (!passengerId) {
-      // If no user is logged in, alert and redirect them to login first
       alert("Please log in or register to send an authenticated SOS alert.");
       navigate("/login");
       return;
@@ -98,30 +92,25 @@ function HomePage() {
       name: passengerName,
       contactNumber: passengerContact,
     };
-    // ----------------------------------------------------
-    // END OF AUTHENTICATION LOGIC
-    // ----------------------------------------------------
+    // (End of auth logic)
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
           const { latitude, longitude } = position.coords;
           try {
-            // Send the data to our backend API with the now authenticated details
-            const response = await axios.post(
-              "http://localhost:5000/api/reports",
-              {
-                emergencyType: "SOS_ALERT",
-                location: {
-                  latitude,
-                  longitude,
-                },
-                trainDetails: { pnr: "N/A", trainNumber: "N/A", coach: "N/A" },
-                description: "SOS button pressed by passenger.", // --- UPDATE THE PAYLOAD WITH AUTHENTICATED DATA ---
-                passenger: passengerId, // This links the report to the User document
-                passengerDetails: passengerDetails, // This puts the name/contact right on the report
-              }
-            );
+            // --- 2. THIS IS THE FIX ---
+            // We now call our new, secure API function
+            // We only send the data our new route needs
+            const response = await sendSosAlert({
+              location: {
+                latitude,
+                longitude,
+              },
+              passengerDetails: passengerDetails,
+            });
+            // --- END OF FIX ---
+
             console.log("SOS alert sent successfully:", response.data);
             navigate("/status");
           } catch (error) {
@@ -144,6 +133,7 @@ function HomePage() {
   };
 
   return (
+    // --- (Rest of your JSX is unchanged) ---
     <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-900 relative overflow-hidden">
       <div className="absolute top-0 left-0 w-full h-full z-0 pointer-events-none opacity-15">
         {trainPositions.map((icon, i) => (
@@ -161,9 +151,7 @@ function HomePage() {
         ))}
       </div>
 
-      {/* Hero Section */}
       <section className="h-[70vh] md:h-[80vh] flex items-center justify-center text-white overflow-hidden relative">
-        {/* Hero Content */}
         <div className="text-center px-4">
           <h1 className="text-4xl md:text-6xl font-bold tracking-tight drop-shadow-2xl">
             Every stop, every mile,
@@ -182,7 +170,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Features Section */}
       <section className="py-16 relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold text-white tracking-tight mb-8 text-center">
@@ -208,7 +195,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* How It Works Section */}
       <section className="py-16 relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-3xl font-bold text-white tracking-tight mb-8">
@@ -234,7 +220,6 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Call-to-Action Section */}
       <section className="py-20 relative z-10 text-white text-center">
         <h2 className="text-3xl font-bold mb-6">Your Safety is Our Priority</h2>
         <p className="mb-8 text-lg max-w-2xl mx-auto">
@@ -249,7 +234,6 @@ function HomePage() {
         </button>
       </section>
 
-      {/* --- Pass the `handleSosClick` function to the SosButton component --- */}
       <SosButton onClick={handleSosClick} />
     </div>
   );

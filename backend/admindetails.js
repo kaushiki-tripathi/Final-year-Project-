@@ -31,15 +31,14 @@ const createAdmin = async () => {
 
     // --- DEFINE YOUR ADMIN'S LOGIN DETAILS HERE ---
     const adminEmail = 'admin@railshield.com';
-    const adminPassword = 'admin_password123'; // Choose a secure password
+    const adminPassword = 'admin_password123'; // Secure password
 
     // Create the new admin user
     const adminUser = new User({
       name: 'Admin Authority',
       email: adminEmail,
       password: adminPassword, // This will be hashed automatically by your pre-save hook
-      role: 'Admin',
-      isVerified: true // Admins don't need OTP
+      role: 'Admin'
     });
 
     await adminUser.save();

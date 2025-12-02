@@ -6,67 +6,72 @@ import { validateRegisterPassenger } from '../middleware/validate.js';
 
 const router = express.Router();
 
-<<<<<<< HEAD
-// @route   POST /api/auth/register-passenger
-// Humne ismein se Twilio ka code hata diya hai
-router.post('/register', async (req, res) => {
-    const { name, mobileNumber } = req.body;
-
-    if (!name || !mobileNumber) {
-        return res.status(400).json({ message: 'Name and mobile number are required.' });
-    }
-
-    try {
-        let user = await User.findOne({ mobileNumber });
-
-        if (!user) {
-            user = new User({ name, mobileNumber, role: 'Passenger' });
-        } else {
-            user.name = name;
-        }
-
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        user.otp = otp;
-        user.otpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes from now
-        
-        await user.save();
-
-        // --- Back to the simple console.log for testing ---
-        console.log(`OTP for ${mobileNumber} is: ${otp}`);
-        
-        res.status(200).json({ message: 'OTP sent successfully. Please check your console for now.' });
-
-    } catch (error) {
-        console.error("Error in passenger registration:", error);
-        res.status(500).json({ message: 'Server error' });
-    }
-=======
+// (Transporter and /register route are unchanged)
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS
   }
->>>>>>> 188d3d2d8d57a93019249947f2e85128711d1307
+});
+router.post('/register', async (req, res) => {
+  const { name, mobileNumber } = req.body;
+  
+  // Validate inputs
+  if (!name || !mobileNumber) {
+    return res.status(400).json({ message: 'Name and mobile number are required.' });
+  }
+  
+  // Validate mobile number format (10 digits)
+  if (!/^[0-9]{10}$/.test(mobileNumber)) {
+    return res.status(400).json({ message: 'Mobile number must be 10 digits.' });
+  }
+
+  try {
+    // Check if user exists
+    let user = await User.findOne({ mobileNumber });
+    
+    if (!user) {
+      // Create new user
+      user = new User({ 
+        name, 
+        mobileNumber, 
+        role: 'Passenger' 
+      });
+    } else {
+      // Update name if user exists
+      user.name = name;
+    }
+    
+    // Generate OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    user.otp = otp;
+    user.otpExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+    
+    await user.save();
+    
+    console.log(`OTP for ${mobileNumber}: ${otp}`);
+    
+    res.status(200).json({ 
+      message: 'OTP sent successfully. Check server logs for OTP.',
+      mobileNumber: mobileNumber
+    });
+  } catch (error) {
+    console.error("Error in passenger registration:", error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
 });
 
-// Simple in-memory rate limiter per email (for OTP requests)
-// Note: this is suitable only for demonstration/local use. Use a distributed store (Redis)
-// for production.
-const otpRateLimit = new Map(); // email -> { count, firstRequestAt }
-const OTP_LIMIT = 5; // max requests
-const OTP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-// Store last OTPs for dev testing only
-const lastOtpMap = new Map(); // email -> otp
-
+// (/register-passenger route is unchanged)
+const otpRateLimit = new Map();
+const OTP_LIMIT = 5;
+const OTP_WINDOW_MS = 60 * 60 * 1000;
+const lastOtpMap = new Map();
 router.post('/register-passenger', validateRegisterPassenger, async (req, res) => {
   const { name, email } = req.body;
-
   if (!name || !email) {
     return res.status(400).json({ message: 'Name and email are required.' });
   }
-
-  // Rate limiting check
   const key = email.toLowerCase();
   const entry = otpRateLimit.get(key) || { count: 0, firstRequestAt: Date.now() };
   const now = Date.now();
@@ -79,26 +84,18 @@ router.post('/register-passenger', validateRegisterPassenger, async (req, res) =
   }
   entry.count += 1;
   otpRateLimit.set(key, entry);
-
   try {
     let user = await User.findOne({ email });
-
     if (!user) {
       user = new User({ name, email, role: 'Passenger' });
     } else {
       user.name = name;
     }
-
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
     user.otp = otp;
     user.otpExpires = Date.now() + 10 * 60 * 1000; // 10 mins
-
-  // Store last OTP for dev retrieval
-  try { lastOtpMap.set(email.toLowerCase(), otp); } catch {}
-
+    try { lastOtpMap.set(email.toLowerCase(), otp); } catch {}
     await user.save();
-
-    // Send OTP email if email credentials are configured
     if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
       const mailOptions = {
         from: process.env.EMAIL_USER,
@@ -106,18 +103,15 @@ router.post('/register-passenger', validateRegisterPassenger, async (req, res) =
         subject: 'RailShield OTP Verification',
         text: `Your OTP is ${otp}. It expires in 10 minutes.`,
       };
-
       try {
         await transporter.sendMail(mailOptions);
         res.status(200).json({ message: 'OTP sent successfully to your email.' });
       } catch (sendErr) {
-        // If send fails (invalid creds, SMTP error), log OTP and return success for dev convenience
         console.error('Failed to send OTP email, falling back to dev logging:', sendErr);
         console.log(`DEV OTP for ${email}: ${otp}`);
         res.status(200).json({ message: 'OTP generated (dev mode, email send failed), check server logs.' });
       }
     } else {
-      // In dev without email configured, log OTP so developer can use it
       console.log(`DEV OTP for ${email}: ${otp}`);
       res.status(200).json({ message: 'OTP generated (dev mode), check server logs.' });
     }
@@ -128,66 +122,141 @@ router.post('/register-passenger', validateRegisterPassenger, async (req, res) =
 });
 
 
-// The OTP verification route is unchanged
+// --- OTP VERIFICATION ENDPOINT ---
 router.post('/verify-otp', async (req, res) => {
-    const { email, otp } = req.body;
-    if (!email || !otp) {
-        return res.status(400).json({ message: 'Email and OTP are required.' });
-    }
-    try {
-        const user = await User.findOne({
-            email:email,
-            otp: otp,
-            otpExpires: { $gt: Date.now() }
-        });
-        if (!user) {
-            return res.status(400).json({ message: 'Invalid or expired OTP. Please try again.' });
-        }
-        user.otp = undefined;
-        user.otpExpires = undefined;
-        await user.save();
-        const payload = { id: user.id, name: user.name, role: user.role };
-        // Access token short-lived
-        const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '15m' });
-        // Refresh token long-lived
-        const refreshToken = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '30d' });
-        user.refreshToken = refreshToken;
-        await user.save();
+  const { mobileNumber, otp } = req.body;
+  
+  if (!mobileNumber || !otp) {
+    return res.status(400).json({ message: 'Mobile number and OTP are required.' });
+  }
 
-        // Set refresh token as httpOnly cookie
-        res.cookie('token', refreshToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
-        });
+  try {
+    // Find user with valid OTP
+    const user = await User.findOne({
+      mobileNumber: mobileNumber,
+      otp: otp,
+      otpExpires: { $gt: Date.now() }
+    });
 
-        res.status(200).json({
-            message: 'Login successful!',
-            accessToken: accessToken,
-            user: { id: user.id, name: user.name }
-        });
-    } catch (error) {
-        console.error("Error in OTP verification:", error);
-        res.status(500).json({ message: 'Server error' });
+    if (!user) {
+      return res.status(400).json({ message: 'Invalid or expired OTP. Please try again.' });
     }
+
+    // Clear OTP after successful verification
+    user.otp = undefined;
+    user.otpExpires = undefined;
+
+    // Create JWT tokens
+    const payload = { 
+      id: user._id, 
+      name: user.name, 
+      role: user.role,
+      mobileNumber: user.mobileNumber
+    };
+
+    const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '15m' });
+    const refreshToken = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '30d' });
+
+    // Save refresh token
+    user.refreshToken = refreshToken;
+    await user.save();
+
+    // Set refresh token in httpOnly cookie
+    res.cookie('token', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 30 * 24 * 60 * 60 * 1000
+    });
+
+    // Return success response
+    res.status(200).json({
+      message: 'Login successful!',
+      accessToken: accessToken,
+      user: { 
+        id: user._id, 
+        name: user.name, 
+        role: user.role,
+        mobileNumber: user.mobileNumber
+      }
+    });
+  } catch (error) {
+    console.error("Error in OTP verification:", error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
 });
 
-// Refresh token endpoint
+// --- ADMIN LOGIN ENDPOINT ---
+router.post('/admin-login', async (req, res) => {
+  const { adminEmail, adminPassword } = req.body;
+  
+  if (!adminEmail || !adminPassword) {
+    return res.status(400).json({ message: 'Email and password are required.' });
+  }
+  
+  try {
+    const user = await User.findOne({ email: adminEmail });
+    
+    if (!user || !(await user.comparePassword(adminPassword))) {
+      return res.status(401).json({ message: 'Invalid email or password.' });
+    }
+    
+    if (user.role !== 'Admin') {
+      return res.status(403).json({ message: 'Access Denied. Not an admin.' });
+    }
+
+    // Create JWT tokens
+    const payload = { 
+      id: user._id, 
+      name: user.name, 
+      role: user.role,
+      email: user.email
+    };
+    const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '15m' });
+    const refreshToken = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '30d' });
+    
+    // Save refresh token
+    user.refreshToken = refreshToken;
+    await user.save();
+
+    // Set refresh token in httpOnly cookie
+    res.cookie('token', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+    });
+
+    // Return success response
+    res.status(200).json({
+      message: 'Admin login successful!',
+      accessToken: accessToken,
+      user: { id: user._id, name: user.name, role: user.role, email: user.email }
+    });
+
+  } catch (error) {
+    console.error('Error in admin login:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// --- REFRESH TOKEN ENDPOINT ---
 router.post('/refresh-token', async (req, res) => {
   try {
     const token = req.cookies && req.cookies.token;
     if (!token) return res.status(401).json({ message: 'No refresh token' });
+    
     let payload;
     try {
       payload = jwt.verify(token, process.env.JWT_SECRET);
     } catch (err) {
       return res.status(401).json({ message: 'Invalid refresh token' });
     }
+    
     const user = await User.findById(payload.id);
     if (!user) return res.status(401).json({ message: 'Invalid refresh token' });
 
-    // Detect token reuse: if token doesn't match stored refreshToken, clear stored token and force login
+    // Check if refresh token matches
     if (user.refreshToken !== token) {
       user.refreshToken = undefined;
       await user.save();
@@ -195,10 +264,11 @@ router.post('/refresh-token', async (req, res) => {
       return res.status(401).json({ message: 'Refresh token reuse detected. Please login again.' });
     }
 
-    // Rotate refresh token: issue new refresh token and replace stored one
-    const newRefresh = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+    // Generate new tokens
+    const newRefresh = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '30d' });
     user.refreshToken = newRefresh;
     await user.save();
+    
     res.cookie('token', newRefresh, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -206,15 +276,20 @@ router.post('/refresh-token', async (req, res) => {
       maxAge: 30 * 24 * 60 * 60 * 1000
     });
 
-    const newAccess = jwt.sign({ id: user.id, name: user.name, role: user.role }, process.env.JWT_SECRET, { expiresIn: '15m' });
+    const newAccess = jwt.sign({ 
+      id: user._id, 
+      name: user.name, 
+      role: user.role 
+    }, process.env.JWT_SECRET, { expiresIn: '15m' });
+    
     res.json({ accessToken: newAccess });
   } catch (error) {
     console.error('Error in refresh-token:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
 
-// Logout route: clears refresh token and cookie
+// LOGOUT ENDPOINT
 router.post('/logout', async (req, res) => {
   try {
     const token = req.cookies && req.cookies.token;
@@ -235,11 +310,6 @@ router.post('/logout', async (req, res) => {
     res.status(500).json({ message: 'Server error' });
   }
 });
-
-export default router;
-
-// Dev-only endpoint to retrieve last OTP for an email (dangerous in production)
-// Usage: GET /api/auth/dev-otp?email=you@example.com
 router.get('/dev-otp', (req, res) => {
   if (process.env.NODE_ENV === 'production') return res.status(404).send();
   const { email } = req.query;
@@ -247,3 +317,5 @@ router.get('/dev-otp', (req, res) => {
   const otp = lastOtpMap.get(String(email).toLowerCase()) || null;
   res.json({ email, otp });
 });
+
+export default router;

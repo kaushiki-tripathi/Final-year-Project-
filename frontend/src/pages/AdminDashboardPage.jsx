@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { FaEye } from "react-icons/fa";
-// --- 1. NEW: We import the Link component from the router ---
 import { Link, useNavigate } from "react-router-dom";
 import { getAllReports } from "../api/apiService";
 import { formatDistanceToNow } from "date-fns";
@@ -28,22 +27,14 @@ const AdminDashboardPage = () => {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
+  // --- THIS IS THE FIX ---
+  // This useEffect now *only* fetches data.
+  // The buggy client-side guard has been removed.
   useEffect(() => {
-    // client-side guard: only Admins should access this page
-    try {
-      const user = JSON.parse(localStorage.getItem('user') || 'null');
-      if (!user || user.role !== 'Admin') {
-        navigate('/login');
-        return;
-      }
-    } catch {
-      navigate('/login');
-      return;
-    }
     const fetchReports = async () => {
       try {
         setLoading(true);
-        const response = await getAllReports();
+        const response = await getAllReports(); // This call is now secure
         setReports(response.data);
         setError(null);
       } catch (err) {
@@ -54,9 +45,10 @@ const AdminDashboardPage = () => {
       }
     };
 
-  fetchReports();
-  }, [navigate]);
+    fetchReports();
+  }, []); // We remove 'navigate' from dependencies as it's not used here
 
+  // (The rest of your component is unchanged and correct)
   return (
     <div className="min-h-screen bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-900 py-12 lg:py-20">
       
@@ -118,8 +110,6 @@ const AdminDashboardPage = () => {
                       })}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {/* --- 2. THE FIX: The button is now wrapped in a Link --- */}
-                      {/* We create a dynamic URL using the report's unique _id */}
                       <Link
                         to={`/admin/report/${report._id}`}
                         className="text-teal-600 hover:text-teal-900 flex items-center gap-2"

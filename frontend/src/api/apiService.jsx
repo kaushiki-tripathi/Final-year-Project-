@@ -1,17 +1,13 @@
 import axios from "axios";
 
-<<<<<<< HEAD
 const API_URL = "http://localhost:5000/api";
-=======
-const API_URL = 'http://localhost:5000/api';
->>>>>>> 188d3d2d8d57a93019249947f2e85128711d1307
 
-// access token stored in-memory; persisted optionally in localStorage
-let accessToken = localStorage.getItem('accessToken') || null;
+// access token stored in-memory; persisted optionally in sessionStorage
+let accessToken = sessionStorage.getItem('accessToken') || null;
 
 export const setAccessToken = (token) => {
   accessToken = token;
-  try { localStorage.setItem('accessToken', token); } catch { /* ignore storage errors */ }
+  try { sessionStorage.setItem('accessToken', token); } catch { /* ignore storage errors */ }
 };
 
 export const getAccessToken = () => accessToken;
@@ -21,10 +17,20 @@ const api = axios.create({
   withCredentials: true, // send httpOnly refresh cookie
 });
 
-<<<<<<< HEAD
+// Add request interceptor to include token in all requests
+api.interceptors.request.use((config) => {
+  const token = sessionStorage.getItem('accessToken');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// --- FIX ---
+// This function was using the wrong 'axios' instance. 
+// I've changed it to use your 'api' instance.
 export const registerPassenger = (passengerData) => {
-  // This calls the fixed backend route to create the user account
-  return axios.post("/api/auth/register", passengerData);
+  return api.post("/auth/register", passengerData);
 };
 
 export const createEmergencyReport = (reportData) => {
@@ -39,6 +45,10 @@ export const getReportById = (id) => {
   return api.get(`/reports/${id}`);
 };
 
+export const getMyReports = () => {
+  return api.get("/reports/my-reports");
+};
+
 export const updateReportStatus = (id, newStatus) => {
   return api.put(`/reports/${id}`, { status: newStatus });
 };
@@ -47,69 +57,42 @@ export const sendPassengerOtp = (passengerData) => {
   return api.post("/auth/register", passengerData);
 };
 
-// --- THIS IS THE NEW FUNCTION WE ARE ADDING ---
-// OTP ko verify karne ka function
 export const verifyPassengerOtp = (otpData) => {
-  // Yeh POST request /auth/verify-otp endpoint par jaayega
   return api.post("/auth/verify-otp", otpData);
 };
 
-export default api;
-=======
-// Request interceptor: attach access token
-api.interceptors.request.use((config) => {
-  if (accessToken) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${accessToken}`;
+export const sendSosAlert = (sosData) => {
+  // sosData will be { location, passengerDetails }
+  return api.post("/reports/sos", sosData);
+};
+
+// --- NEW (Fixes your error) ---
+// This is the missing logout function that Navbar.jsx needs.
+export const logout = async () => {
+  try {
+    // 1. Call the backend to clear the httpOnly cookie
+    await api.post("/auth/logout");
+  } catch (error) {
+    console.error("Server logout failed:", error);
+    // Continue with client-side cleanup regardless
   }
-  return config;
-});
 
-// Response interceptor: try refresh on 401 once
-let isRefreshing = false;
-let refreshPromise = null;
-
-api.interceptors.response.use(
-  (res) => res,
-  async (error) => {
-    const originalRequest = error.config;
-    if (error.response && error.response.status === 401 && !originalRequest._retry) {
-      // prevent infinite loop
-      originalRequest._retry = true;
-      if (!isRefreshing) {
-        isRefreshing = true;
-        refreshPromise = api.post('/auth/refresh-token')
-          .then((r) => {
-            const newAccess = r.data.accessToken;
-            setAccessToken(newAccess);
-            isRefreshing = false;
-            return newAccess;
-          })
-          .catch((e) => {
-            isRefreshing = false;
-            throw e;
-          });
-      }
-      try {
-        const newAccess = await refreshPromise;
-        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
-        return api(originalRequest);
-      } catch (e) {
-        // refresh failed
-        return Promise.reject(e);
-      }
-    }
-    return Promise.reject(error);
+  // 2. Clear all session data from the client
+  accessToken = null;
+  try {
+    sessionStorage.removeItem('accessToken');
+    sessionStorage.removeItem('user'); // This is what AuthStatus component checks
+  } catch {
+    /* ignore storage errors */
   }
-);
+};
 
-export const createEmergencyReport = (reportData) => api.post('/reports', reportData);
-export const getAllReports = () => api.get('/reports');
-export const getReportById = (id) => api.get(`/reports/${id}`);
-export const updateReportStatus = (id, newStatus) => api.put(`/reports/${id}`, { status: newStatus });
-export const sendPassengerOtp = (passengerData) => api.post('/auth/register-passenger', passengerData);
-export const verifyPassengerOtp = (otpData) => api.post('/auth/verify-otp', otpData);
-export const logout = () => api.post('/auth/logout');
+// --- NEW (For our next step) ---
+// This function will call your new admin login endpoint
+export const adminLogin = (loginData) => {
+  // loginData will be { adminEmail, adminPassword }
+  return api.post("/auth/admin-login", loginData);
+};
+
 
 export default api;
->>>>>>> 188d3d2d8d57a93019249947f2e85128711d1307

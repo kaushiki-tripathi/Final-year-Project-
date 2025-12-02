@@ -2,7 +2,13 @@ import mongoose from 'mongoose';
 import bycrypt from 'bcryptjs';
 
 const userSchema = new mongoose.Schema({
-    
+    // Core passenger fields
+    mobileNumber: {
+        type: String,
+        unique: true,
+        sparse: true,
+        match: /^[0-9]{10}$/, // 10-digit mobile number
+    },
     name: {
         type: String,
         required: true,
@@ -12,11 +18,8 @@ const userSchema = new mongoose.Schema({
         enum: ['Passenger', 'Admin'],
         required: true,
     },
-    // mobileNumber: {
-    //     type: String,
-    //     unique: true,
-    //     sparse: true,
-    // },
+    
+    // Admin-only fields
     email: {
         type: String,
         unique: true,
@@ -26,23 +29,24 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: function(){ return this.role === 'Admin'; },
     },
+    
+    // OTP fields (for both passengers and admins)
     otp: {
         type: String,
     },
     otpExpires: {
         type: Date,
     },
+    
+    // Session management
     refreshToken: {
         type: String,
-    },
-    isVerified: {
-        type: Boolean,
-        default: false,
     }
 }, { timestamps: true });
 
+// Only hash password if it exists (for admins)
 userSchema.pre('save', async function(next) {
-    if (!this.isModified('password')) {
+    if (!this.password || !this.isModified('password')) {
         return next();
     }
     const salt = await bycrypt.genSalt(10);
@@ -50,7 +54,9 @@ userSchema.pre('save', async function(next) {
     next();
 });
 
-userSchema.methods.comparePassword= async function(enteredPassword) {
+// Compare password (for admin login)
+userSchema.methods.comparePassword = async function(enteredPassword) {
+    if (!this.password) return false;
     return await bycrypt.compare(enteredPassword, this.password);
 };
 const User = mongoose.model('User', userSchema);
