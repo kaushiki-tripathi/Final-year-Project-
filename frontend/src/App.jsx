@@ -15,6 +15,7 @@ import ReportDetailsPage from './pages/ReportDetailsPage'
 import Report from './pages/Report'
 import PrivacyPolicyPage from './pages/PrivacyPolicy'
 import StatusPage from './pages/StatusPage'
+import LiveTrackerControl from './components/LiveTrackerControl'
 
 
 function App() {
@@ -56,6 +57,10 @@ function App() {
               path="/status" 
               element={<ProtectedRoute><StatusPage /></ProtectedRoute>} 
             />
+            <Route 
+              path="/live" 
+              element={<ProtectedRoute><LiveTrackerControl/></ProtectedRoute>} 
+            />
 
             {/* --- ADMIN PROTECTED ROUTES --- */}
             {/* These require a user with the 'Admin' role */}
@@ -75,6 +80,14 @@ function App() {
                 </ProtectedRoute>
               } 
             />
+            <Route 
+              path="/admin/live/:id" 
+              element={
+                <ProtectedRoute allowedRoles={["Admin"]}>
+                  <LiveTrackerControl/>
+                </ProtectedRoute>
+              }
+              />
             
           </Routes>
         </main>

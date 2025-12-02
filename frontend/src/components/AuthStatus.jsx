@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import { FaChevronDown, FaSignOutAlt, FaUser } from "react-icons/fa";
-import { logout } from "../api/apiService"; 
+import { FaChevronDown, FaSignOutAlt, FaUser, FaCog, FaPalette } from "react-icons/fa";
+import { logout } from "../api/apiService";
 
 const AuthStatus = () => {
   const [userName, setUserName] = useState(null);
@@ -13,7 +13,7 @@ const AuthStatus = () => {
 
   const checkAuthStatus = () => {
     // --- THIS IS THE FIX ---
-    const token = sessionStorage.getItem("accessToken"); 
+    const token = sessionStorage.getItem("accessToken");
     const userStorage = sessionStorage.getItem("user");
     // -----------------------
 
@@ -42,32 +42,48 @@ const AuthStatus = () => {
     } catch (error) {
       console.error("Logout failed:", error);
     }
-    
+
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+
     setUserName(null);
     setUserMobile(null);
-    
-    window.dispatchEvent(new Event("authChange")); 
-    
+
+    window.dispatchEvent(new Event("authChange"));
+
     alert("Logged out successfully.");
     navigate("/login");
   };
 
+  const handleNavigation = (path) => {
+        setIsDropdownOpen(false);
+        // We use alert for pages we haven't built yet
+        if (path === '/profile') {
+            alert("Navigating to Account Settings/Profile (Future Page)");
+        } else if (path === '/theme') {
+            alert("Toggling Theme Preference (Future Feature)");
+        } else {
+            navigate(path);
+        }
+    };
+
+
   useEffect(() => {
     checkAuthStatus();
     window.addEventListener("authChange", checkAuthStatus);
-    
+
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    
+
     return () => {
       window.removeEventListener("authChange", checkAuthStatus);
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [location.pathname]); 
+  }, [location.pathname]);
 
   // (The rest of your JSX is unchanged)
   if (userName) {
@@ -96,7 +112,23 @@ const AuthStatus = () => {
               <FaUser className="text-teal-600 text-3xl" />
               <div>
                 <p className="text-sm font-bold text-gray-800">{userName}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{userMobile}</p>
+                <button
+                  onClick={() => handleNavigation("/profile")}
+                  className="w-full text-left flex items-center space-x-3 p-2 rounded-md text-gray-700 hover:bg-teal-50 hover:text-teal-700 transition"
+                >
+                  <FaCog className="text-lg text-gray-500" />
+                  <span className="font-medium">Profile</span>
+                </button>
+                <button
+                  onClick={() => handleNavigation("/theme")}
+                  className="w-full text-left flex items-center space-x-3 p-2 rounded-md text-gray-700 hover:bg-teal-50 hover:text-teal-700 transition"
+                >
+                  <FaPalette className="text-lg text-gray-500" />
+                  <span className="font-medium">Change theme</span>
+                </button>
+                <div className="border-t border-gray-100 pt-1"></div>
+
+                
               </div>
             </div>
             <div className="p-2">

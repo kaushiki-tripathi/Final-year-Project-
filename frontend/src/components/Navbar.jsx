@@ -3,6 +3,7 @@ import AuthStatus from "./AuthStatus";
 import { FaTrainSubway } from "react-icons/fa6";
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { logout as apiLogout } from '../api/apiService';
+import LiveTrackerControl from "./LiveTrackerControl";
 
 // (Your icons are unchanged)
 const RailShieldIcon = () => (
@@ -32,6 +33,7 @@ const passengerLinks = [
 
 const adminLinks = [
   { name: "Dashboard", path: "/admin" },
+  { name: "Live Tracking", path: "/live" },
 ];
 
 function Navbar() {
